@@ -11,18 +11,63 @@ import (
 	"github.com/su1uv/chirpy/internal/utils"
 )
 
+type chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"user_id"`
+}
+
+func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		utils.RespondWithError(w, 500, "couldn't get chirp_id")
+		return
+	}
+
+	res, err := cfg.dbQueries.GetChirpByID(r.Context(), chirpID)
+	if err != nil {
+		utils.RespondWithError(w, 404, "couldn't get chirp")
+		return
+	}
+
+	utils.RespondWithJSON(w, 200, chirp{
+		ID:        res.ID,
+		CreatedAt: res.CreatedAt,
+		UpdatedAt: res.UpdatedAt,
+		Body:      res.Body,
+		UserID:    res.UserID,
+	})
+}
+
+func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	res, err := cfg.dbQueries.GetChirps(r.Context())
+	if err != nil {
+		utils.RespondWithError(w, 500, "couldn't get chirps")
+		return
+	}
+
+	chirps := make([]chirp, len(res))
+	for i, v := range res {
+		chirps[i] = chirp{
+			ID:        v.ID,
+			CreatedAt: v.CreatedAt,
+			UpdatedAt: v.UpdatedAt,
+			Body:      v.Body,
+			UserID:    v.UserID,
+		}
+	}
+
+	utils.RespondWithJSON(w, 200, chirps)
+}
+
 func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	type reqBody struct {
 		Body   string    `json:"body"`
 		UserID uuid.UUID `json:"user_id"`
-	}
-	type resBody struct {
-		ID        uuid.UUID `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Body      string    `json:"body"`
-		UserID    uuid.UUID `json:"user_id"`
 	}
 
 	var req reqBody
@@ -50,7 +95,7 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	utils.RespondWithJSON(w, 201, resBody{
+	utils.RespondWithJSON(w, 201, chirp{
 		ID:        res.ID,
 		CreatedAt: res.CreatedAt,
 		UpdatedAt: res.UpdatedAt,
