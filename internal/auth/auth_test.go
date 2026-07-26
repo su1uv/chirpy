@@ -3,6 +3,9 @@ package auth
 import (
 	"reflect"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestAuth(t *testing.T) {
@@ -30,4 +33,39 @@ func TestAuth(t *testing.T) {
 			}
 		})
 	}
+}
+
+
+func TestJWT(t *testing.T) {
+	tests := map[string]struct {
+		makeTokenSecret string
+		valTokenSecret string
+		expiresIn time.Duration
+		want bool
+	} {
+		"simple": {makeTokenSecret: "secretKey", valTokenSecret: "secretKey", expiresIn: time.Second, want: true},
+		"diferent_secrets": {makeTokenSecret: "secretKey", valTokenSecret: "notSecretKey", expiresIn: time.Second, want: false},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			id := uuid.New()
+			singedToken, err := MakeJWT(id, tc.makeTokenSecret, tc.expiresIn)
+			if err != nil {
+				t.Fatalf("error singing token")
+			}
+
+			extractedID, err := ValidateJWT(singedToken, tc.valTokenSecret)
+			if err != nil {
+				t.Fatalf("error validating token")
+			}
+
+			got := id == extractedID
+
+			if !reflect.DeepEqual(tc.want, got) {
+				t.Fatalf("expected: %v, got: %v", tc.want, got)
+			}
+		})
+	}
+
 }
