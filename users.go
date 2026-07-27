@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -27,68 +26,61 @@ type user struct {
 	RefreshToken string    `json:"refresh_token"`
 }
 
-func (cfg *apiConfig) handlerRevoke(w http.ResponseWriter, r *http.Request) {
-	defer r.Body.Close()
-
-	refreshToken, err := auth.GetBearerToken(r.Header)
-	if err != nil {
-		utils.RespondWithError(w, 400, "header missing")
-		return
-	}
-
-	err = cfg.dbQueries.RevokeRefreshToken(r.Context(), db.RevokeRefreshTokenParams{
-		RevokedAt: sql.NullTime{Time: time.Now(), Valid: true},
-		UpdatedAt: time.Now(),
-		Token:     refreshToken,
-	})
-	if err != nil {
-		utils.RespondWithError(w, 500, "could't revoked token")
-		return
-	}
-
-	utils.RespondWithJSON(w, 204, "")
+type updatedUser struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Email     string    `json:"email"`
 }
 
-func (cfg *apiConfig) handlerRefresh(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
-	type resBody struct {
-		Token string `json:"token"`
+	type updateUserParams struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 
-	refreshToken, err := auth.GetBearerToken(r.Header)
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil || token == "" {
+		utils.RespondWithError(w, 401, "unauthorized")
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.tokenSecret)
 	if err != nil {
-		utils.RespondWithError(w, 400, "header missing")
+		utils.RespondWithError(w, 401, "unauthorized")
 		return
 	}
 
-	res, err := cfg.dbQueries.GetRefreshToken(r.Context(), refreshToken)
+	var params updateUserParams
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(&params); err != nil {
+		utils.RespondWithError(w, 400, "couldn't decode req body")
+		return
+	}
+
+	hashedPassword, err := auth.HashPassword(params.Password)
 	if err != nil {
-		utils.RespondWithError(w, 401, "invalid token")
-		return
-	}
-	if time.Now().After(res.ExpiresAt) {
-		utils.RespondWithError(w, 401, "expired token")
-		return
-	}
-	if res.RevokedAt.Valid {
-		utils.RespondWithError(w, 401, "token revoked")
+		utils.RespondWithError(w, 500, "could't hash password")
 		return
 	}
 
-	user, err := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), refreshToken)
+	res, err := cfg.dbQueries.UpdateUser(r.Context(), db.UpdateUserParams{
+		Email:          params.Email,
+		HashedPassword: hashedPassword,
+		UpdatedAt:      time.Now(),
+		ID:             userID,
+	})
 	if err != nil {
-		utils.RespondWithError(w, 500, "couldn't get user")
+		utils.RespondWithError(w, 500, "couldn't update user")
 		return
 	}
 
-	accessToken, err := auth.MakeJWT(user.ID, cfg.tokenSecret, time.Hour)
-	if err != nil {
-		utils.RespondWithError(w, 500, "couldn't create access token")
-		return
-	}
-
-	utils.RespondWithJSON(w, 200, resBody{
-		Token: accessToken,
+	utils.RespondWithJSON(w, 200, updatedUser{
+		ID:        res.ID,
+		CreatedAt: res.CreatedAt,
+		UpdatedAt: res.UpdatedAt,
+		Email:     res.Email,
 	})
 }
 
