@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/su1uv/chirpy/internal/auth"
 	"github.com/su1uv/chirpy/internal/db"
 	"github.com/su1uv/chirpy/internal/utils"
 )
@@ -69,12 +70,24 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		Body   string    `json:"body"`
 		UserID uuid.UUID `json:"user_id"`
 	}
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		utils.RespondWithError(w, 401, "unauthorized")
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.tokenSecret)
+	if err != nil {
+		utils.RespondWithError(w, 401, "unauthorized")
+		return
+	}
 
 	var req reqBody
 	dec := json.NewDecoder(r.Body)
-	err := dec.Decode(&req)
+	err = dec.Decode(&req)
 	if err != nil {
 		utils.RespondWithError(w, 500, "couldn't read the body")
+		return
 	}
 
 	if len(req.Body) > 140 {
@@ -88,7 +101,7 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		Body:      cleanChirp,
-		UserID:    req.UserID,
+		UserID:    userID,
 	})
 	if err != nil {
 		utils.RespondWithError(w, 500, "couldn't create a new chirp")

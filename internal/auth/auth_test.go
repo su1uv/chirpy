@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"reflect"
 	"testing"
 	"time"
@@ -67,5 +68,27 @@ func TestJWT(t *testing.T) {
 			}
 		})
 	}
+}
 
+func TestGetBearerToken(t *testing.T) {
+	tests := map[string]struct {
+		input http.Header
+		want string
+	} {
+		"simple": {input: http.Header{"Authorization": []string{"Bearer token"}}, want: "token"},
+		"without_prefix": {input: http.Header{"Authorization": []string{"without prefix token"}}, want: ""},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := GetBearerToken(tc.input)
+			if err != nil {
+				t.Logf("error getting the header %s", err.Error())
+			}
+
+			if !reflect.DeepEqual(tc.want, got) {
+				t.Fatalf("expected: %v, got: %v", tc.want, got)
+			}
+		})
+	}
 }

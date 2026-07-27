@@ -16,6 +16,7 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries      *db.Queries
 	platform       string
+	tokenSecret    string
 }
 
 var banWords = [3]string{
@@ -25,10 +26,14 @@ var banWords = [3]string{
 }
 
 func main() {
-	godotenv.Load()
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatalf("couldn't load env file: %s", err.Error())
+	}
 
 	dbURL := os.Getenv("DB_URL")
 	platform := os.Getenv("PLATFORM")
+	tokenSecret := os.Getenv("TOKEN_STRING")
 
 	dbConn, err := sql.Open("postgres", dbURL)
 	if err != nil {
@@ -39,10 +44,11 @@ func main() {
 	mux := http.NewServeMux()
 	srv := &http.Server{Addr: ":8080", Handler: mux}
 
-	apiCfg := &apiConfig{dbQueries: dbQueries, platform: platform}
+	apiCfg := &apiConfig{dbQueries: dbQueries, platform: platform, tokenSecret: tokenSecret}
 
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(
-		http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
+		http.StripPrefix("/app", http.FileServer(http.Dir("."))),
+	))
 	mux.HandleFunc("GET /api/healthz", handlerHealthz)
 	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 	mux.HandleFunc("POST /api/chirps", apiCfg.handlerCreateChirp)

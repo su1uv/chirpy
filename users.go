@@ -11,9 +11,12 @@ import (
 	"github.com/su1uv/chirpy/internal/utils"
 )
 
+const secondsPerHour = 3600
+
 type userParams struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Email            string `json:"email"`
+	Password         string `json:"password"`
+	ExpiresInSeconds int    `json:"expires_in_seconds,omitempty"`
 }
 
 type user struct {
@@ -21,6 +24,7 @@ type user struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Email     string    `json:"email"`
+	Token     string    `json:"token"`
 }
 
 func (cfg *apiConfig) handlerLoginUser(w http.ResponseWriter, r *http.Request) {
@@ -50,11 +54,23 @@ func (cfg *apiConfig) handlerLoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	expiresIn := time.Hour
+	if req.ExpiresInSeconds != 0 && time.Duration(req.ExpiresInSeconds)*time.Second < time.Hour {
+		expiresIn = time.Duration(req.ExpiresInSeconds) * time.Second
+	}
+
+	token, err := auth.MakeJWT(userForAuth.ID, cfg.tokenSecret, expiresIn)
+	if err != nil {
+		utils.RespondWithError(w, 500, "error generating jwt token")
+		return
+	}
+
 	utils.RespondWithJSON(w, 200, user{
 		ID:        userForAuth.ID,
 		CreatedAt: userForAuth.CreatedAt,
 		UpdatedAt: userForAuth.UpdatedAt,
 		Email:     userForAuth.Email,
+		Token:     token,
 	})
 }
 
