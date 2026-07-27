@@ -21,6 +21,48 @@ type chirp struct {
 	UserID    uuid.UUID `json:"user_id"`
 }
 
+func (cfg *apiConfig) handlerDeleteChirp(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		utils.RespondWithError(w, 400, "chirpID missing")
+		return
+	}
+
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		utils.RespondWithError(w, 401, "missing auth header")
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.tokenSecret)
+	if err != nil {
+		utils.RespondWithError(w, 401, "invalid token")
+		return
+	}
+
+	chirp, err := cfg.dbQueries.GetChirpByID(r.Context(), chirpID)
+	if err != nil {
+		utils.RespondWithError(w, 404, "chirp not found")
+		return
+	}
+
+	if chirp.UserID != userID {
+		utils.RespondWithError(w, 403, "unauthorized")
+		return
+	}
+
+	if err = cfg.dbQueries.DeleteChirp(r.Context(), db.DeleteChirpParams{
+		ID:     chirpID,
+		UserID: userID,
+	}); err != nil {
+		utils.RespondWithError(w, 500, "couldn't delete chirp")
+		return
+	}
+
+	utils.RespondWithJSON(w, 204, nil)
+}
+
 func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
 	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
 	if err != nil {
@@ -68,7 +110,7 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	type reqBody struct {
-		Body   string    `json:"body"`
+		Body string `json:"body"`
 	}
 	token, err := auth.GetBearerToken(r.Header)
 	if err != nil || token == "" {
