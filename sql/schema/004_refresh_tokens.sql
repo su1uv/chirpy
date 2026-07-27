@@ -5,7 +5,7 @@ create table if not exists refresh_tokens (
 	updated_at timestamp not null,
 	user_id uuid not null,
 	expires_at timestamp not null,
-	revoked_at timestamp,
+	revoked_at timestamp default null,
 	foreign key (user_id) references users (id) on delete cascade
 );
 

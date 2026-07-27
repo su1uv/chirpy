@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -68,10 +69,9 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 	defer r.Body.Close()
 	type reqBody struct {
 		Body   string    `json:"body"`
-		UserID uuid.UUID `json:"user_id"`
 	}
 	token, err := auth.GetBearerToken(r.Header)
-	if err != nil {
+	if err != nil || token == "" {
 		utils.RespondWithError(w, 401, "unauthorized")
 		return
 	}
@@ -104,7 +104,8 @@ func (cfg *apiConfig) handlerCreateChirp(w http.ResponseWriter, r *http.Request)
 		UserID:    userID,
 	})
 	if err != nil {
-		utils.RespondWithError(w, 500, "couldn't create a new chirp")
+		utils.RespondWithError(w, 400, "couldn't create a new chirp")
+		fmt.Printf("ERROR: %s", err.Error())
 		return
 	}
 
