@@ -22,15 +22,17 @@ type user struct {
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 	Email        string    `json:"email"`
+	IsChirpyRed  bool      `json:"is_chirpy_red"`
 	Token        string    `json:"token"`
 	RefreshToken string    `json:"refresh_token"`
 }
 
 type updatedUser struct {
-	ID        uuid.UUID `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Email     string    `json:"email"`
+	ID          uuid.UUID `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	Email       string    `json:"email"`
+	IsChirpyRed bool      `json:"is_chirpy_read"`
 }
 
 func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -76,11 +78,17 @@ func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	isChirpyRed := false
+	if res.IsChirpyRed.Valid {
+		isChirpyRed = res.IsChirpyRed.Bool
+	}
+
 	utils.RespondWithJSON(w, 200, updatedUser{
-		ID:        res.ID,
-		CreatedAt: res.CreatedAt,
-		UpdatedAt: res.UpdatedAt,
-		Email:     res.Email,
+		ID:          res.ID,
+		CreatedAt:   res.CreatedAt,
+		UpdatedAt:   res.UpdatedAt,
+		Email:       res.Email,
+		IsChirpyRed: isChirpyRed,
 	})
 }
 
@@ -136,11 +144,17 @@ func (cfg *apiConfig) handlerLoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isChirpyRed := false
+	if userForAuth.IsChirpyRed.Valid {
+		isChirpyRed = userForAuth.IsChirpyRed.Bool
+	}
+
 	utils.RespondWithJSON(w, 200, user{
 		ID:           userForAuth.ID,
 		CreatedAt:    userForAuth.CreatedAt,
 		UpdatedAt:    userForAuth.UpdatedAt,
 		Email:        userForAuth.Email,
+		IsChirpyRed:  isChirpyRed,
 		Token:        token,
 		RefreshToken: rTokenSaved.Token,
 	})
@@ -174,10 +188,16 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		utils.RespondWithError(w, http.StatusInternalServerError, "couldn't create a user")
 	}
 
+	isChirpyRed := false
+	if res.IsChirpyRed.Valid {
+		isChirpyRed = res.IsChirpyRed.Bool
+	}
+
 	utils.RespondWithJSON(w, http.StatusCreated, user{
-		ID:        res.ID,
-		CreatedAt: res.CreatedAt,
-		UpdatedAt: res.UpdatedAt,
-		Email:     res.Email,
+		ID:          res.ID,
+		CreatedAt:   res.CreatedAt,
+		UpdatedAt:   res.UpdatedAt,
+		Email:       res.Email,
+		IsChirpyRed: isChirpyRed,
 	})
 }

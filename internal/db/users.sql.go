@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,13 +19,14 @@ with inserted_user as (
     id, created_at, updated_at, email, hashed_password
     ) values (
     $1, $2, $3, $4, $5
-    ) returning id, created_at, updated_at, email, hashed_password
+    ) returning id, created_at, updated_at, email, hashed_password, is_chirpy_red
 )
 select
     id,
     created_at,
     updated_at,
-    email
+    email,
+	is_chirpy_red
 from inserted_user
 `
 
@@ -37,10 +39,11 @@ type CreateUserParams struct {
 }
 
 type CreateUserRow struct {
-	ID        uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Email     string
+	ID          uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Email       string
+	IsChirpyRed sql.NullBool
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
@@ -57,6 +60,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Email,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
@@ -76,7 +80,8 @@ select
     created_at,
     updated_at,
     email,
-    hashed_password
+    hashed_password,
+	is_chirpy_red
 from users
 where email = $1
 `
@@ -90,6 +95,49 @@ func (q *Queries) GetUserForAuth(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.Email,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
+	)
+	return i, err
+}
+
+const updateChirpyRed = `-- name: UpdateChirpyRed :one
+with updated_chirpy_read_user as (
+	update users
+	set is_chirpy_red = $1, updated_at = $2
+	where id = $3
+	returning id, created_at, updated_at, email, hashed_password, is_chirpy_red
+) select
+	u.id,
+	u.created_at,
+	u.updated_at,
+	u.email,
+	u.is_chirpy_red
+from updated_chirpy_read_user u
+`
+
+type UpdateChirpyRedParams struct {
+	IsChirpyRed sql.NullBool
+	UpdatedAt   time.Time
+	ID          uuid.UUID
+}
+
+type UpdateChirpyRedRow struct {
+	ID          uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Email       string
+	IsChirpyRed sql.NullBool
+}
+
+func (q *Queries) UpdateChirpyRed(ctx context.Context, arg UpdateChirpyRedParams) (UpdateChirpyRedRow, error) {
+	row := q.db.QueryRowContext(ctx, updateChirpyRed, arg.IsChirpyRed, arg.UpdatedAt, arg.ID)
+	var i UpdateChirpyRedRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Email,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
@@ -99,12 +147,13 @@ with updated_user as (
 	update users
 	set email = $1, hashed_password = $2, updated_at = $3
 	where id = $4
-	returning id, created_at, updated_at, email, hashed_password
+	returning id, created_at, updated_at, email, hashed_password, is_chirpy_red
 ) select
 	u.id,
 	u.created_at,
 	u.updated_at,
-	u.email
+	u.email,
+	u.is_chirpy_red
 from updated_user u
 `
 
@@ -116,10 +165,11 @@ type UpdateUserParams struct {
 }
 
 type UpdateUserRow struct {
-	ID        uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Email     string
+	ID          uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Email       string
+	IsChirpyRed sql.NullBool
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error) {
@@ -135,6 +185,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateU
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Email,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }

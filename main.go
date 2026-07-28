@@ -17,6 +17,7 @@ type apiConfig struct {
 	dbQueries      *db.Queries
 	platform       string
 	tokenSecret    string
+	polkaKey       string
 }
 
 var banWords = [3]string{
@@ -34,6 +35,7 @@ func main() {
 	dbURL := os.Getenv("DB_URL")
 	platform := os.Getenv("PLATFORM")
 	tokenSecret := os.Getenv("TOKEN_STRING")
+	polkaKey := os.Getenv("POLKA_KEY")
 
 	dbConn, err := sql.Open("postgres", dbURL)
 	if err != nil {
@@ -44,7 +46,7 @@ func main() {
 	mux := http.NewServeMux()
 	srv := &http.Server{Addr: ":8080", Handler: mux}
 
-	apiCfg := &apiConfig{dbQueries: dbQueries, platform: platform, tokenSecret: tokenSecret}
+	apiCfg := &apiConfig{dbQueries: dbQueries, platform: platform, tokenSecret: tokenSecret, polkaKey: polkaKey}
 
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(
 		http.StripPrefix("/app", http.FileServer(http.Dir("."))),
@@ -62,6 +64,8 @@ func main() {
 
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
+
+	mux.HandleFunc("POST /api/polka/webhooks", apiCfg.handlerUserUpgradedWebhook)
 
 	log.Fatal(http.ListenAndServe(srv.Addr, srv.Handler))
 }

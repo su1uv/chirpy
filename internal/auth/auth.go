@@ -76,7 +76,7 @@ func GetBearerToken(headers http.Header) (string, error) {
 
 	after, found := strings.CutPrefix(header, "Bearer ")
 	if !found {
-		return "", fmt.Errorf("bearer prefix not found")
+		return "", fmt.Errorf("wrong format")
 	}
 
 	return after, nil
@@ -91,3 +91,16 @@ func MakeRefreshToken() string {
 	return refreshToken
 }
 
+func GetAPIKey(headers http.Header) (string, error) {
+	header := headers.Get("Authorization")
+	if header == "" {
+		return "", fmt.Errorf("no authorization header")
+	}
+
+	after, found := strings.CutPrefix(header, "ApiKey ")
+	if !found {
+		return "", fmt.Errorf("wrong format")
+	}
+
+	return after, nil
+}
