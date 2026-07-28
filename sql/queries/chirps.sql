@@ -16,6 +16,17 @@ select
 from chirps
 order by created_at;
 
+-- name: GetChirpsByAuthor :many
+select
+	id,
+	created_at,
+	updated_at,
+	body,
+	user_id
+from chirps
+where user_id = $1
+order by created_at;
+
 
 -- name: GetChirpByID :one
 select

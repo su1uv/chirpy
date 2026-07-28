@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -85,16 +86,43 @@ func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func sortFromRequest(r *http.Request) string {
+	sortBy := r.URL.Query().Get("sort")
+	if sortBy == "" {
+		return "asc"
+	}
+	if sortBy != "asc" && sortBy != "desc" {
+		return "asc"
+	}
+
+	return sortBy
+}
+
 func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
-	res, err := cfg.dbQueries.GetChirps(r.Context())
+	authorID, err := authorIDFromRequest(r)
 	if err != nil {
-		utils.RespondWithError(w, 500, "couldn't get chirps")
+		utils.RespondWithError(w, 400, "invalid id")
 		return
 	}
 
-	chirps := make([]chirp, len(res))
-	for i, v := range res {
+	var dbChirps []db.Chirp
+	if authorID == uuid.Nil {
+		dbChirps, err = cfg.dbQueries.GetChirps(r.Context())
+		if err != nil {
+			utils.RespondWithError(w, 500, "couldn't get chirps")
+			return
+		}
+	} else {
+		dbChirps, err = cfg.dbQueries.GetChirpsByAuthor(r.Context(), authorID)
+		if err != nil {
+			utils.RespondWithError(w, 404, "user not found")
+			return
+		}
+	}
+
+	chirps := make([]chirp, len(dbChirps))
+	for i, v := range dbChirps {
 		chirps[i] = chirp{
 			ID:        v.ID,
 			CreatedAt: v.CreatedAt,
@@ -102,6 +130,11 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 			Body:      v.Body,
 			UserID:    v.UserID,
 		}
+	}
+
+	sortBy := sortFromRequest(r)
+	if sortBy == "desc" {
+		sort.Slice(chirps, func(i, j int) bool { return chirps[i].CreatedAt.After(chirps[j].CreatedAt) })
 	}
 
 	utils.RespondWithJSON(w, 200, chirps)
@@ -174,4 +207,17 @@ func badWordReplacement(text string) string {
 	filteredText := strings.Join(words, " ")
 
 	return filteredText
+}
+
+func authorIDFromRequest(r *http.Request) (uuid.UUID, error) {
+	authorIDString := r.URL.Query().Get("author_id")
+	if authorIDString == "" {
+		return uuid.Nil, nil
+	}
+	authorID, err := uuid.Parse(authorIDString)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return authorID, nil
 }
